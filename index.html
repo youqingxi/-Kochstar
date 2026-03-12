@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>科赫四面体动态演示1.0版 </title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: sans-serif; }
+        body { background: #ffffff; color: #333; min-height: 100vh; }  
+        .container { display: flex; flex-direction: column; height: 100vh; padding: 20px; }
+        header { text-align: center; padding: 20px 0; }
+        h1 { font-size: 2.2rem; margin-bottom: 10px; color: #1a73e8; }
+        .subtitle { font-size: 1rem; color: #666; max-width: 800px; margin: 0 auto; line-height: 1.5; }
+        .content { display: flex; flex: 1; gap: 20px; }
+        .controls { width: 280px; background: rgba(240, 240, 240, 0.95); border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); border: 1px solid #ddd; }
+        .visualization { flex: 1; border-radius: 10px; overflow: hidden; background: #ffffff; box-shadow: 0 2px 10px rgba(0,0,0,0.1); border: 1px solid #ddd; }
+        #canvas-container { width: 100%; height: 100%; }
+        .control-group { margin-bottom: 20px; }
+        .control-group h3 { font-size: 1.1rem; margin-bottom: 10px; color: #1a73e8; }
+        .slider-container { margin-bottom: 15px; }
+        .slider-label { display: flex; justify-content: space-between; margin-bottom: 5px; }
+        .slider-value { color: #1a73e8; font-weight: bold; }
+        input[type="range"] { width: 100%; height: 6px; background: #ddd; }
+        button { padding: 10px; background: #1a73e8; color: white; border: none; border-radius: 5px; cursor: pointer; width: 100%; margin-top: 5px; }
+        button:hover { background: #0d62d9; }
+        .stats { background: rgba(230, 230, 230, 0.8); padding: 15px; border-radius: 8px; margin-top: 20px; }
+        .stats h4 { margin-bottom: 10px; color: #1a73e8; }
+        .stats p { display: flex; justify-content: space-between; margin-bottom: 5px; }
+        .stats-value { color: #34a853; font-weight: bold; }
+        footer { text-align: center; margin-top: 20px; padding-top: 15px; border-top: 1px solid rgba(0,0,0,0.1); font-size: 0.9rem; color: #666; }
+        .info { background: rgba(255, 200, 100, 0.2); padding: 10px; border-radius: 5px; margin-top: 10px; font-size: 0.9rem; color: #666; }
+        @media (max-width: 1024px) { .content { flex-direction: column; } .controls { width: 100%; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>科赫四面体动态演示1.0版 </h1>
+            <p class="subtitle">作者：@Youqingxi版权所有<br>从棱长为a的正四面体开始，每次迭代在所有外露面上添加小正四面体</p>
+        </header>
+        <div class="content">
+            <div class="controls">
+                <div class="control-group">
+                    <h3>迭代控制</h3>
+                    <div class="slider-container">
+                        <div class="slider-label">
+                            <span>迭代次数</span>
+                            <span class="slider-value" id="iteration-value">0</span>
+                        </div>
+                        <input type="range" id="iteration-slider" min="0" max="3" value="0" step="1">
+                    </div>
+                    <div class="slider-container">
+                        <div class="slider-label">
+                            <span>初始棱长</span>
+                            <span class="slider-value" id="size-value">2.0</span>
+                        </div>
+                        <input type="range" id="size-slider" min="1" max="3" value="2" step="0.1">
+                    </div>
+                    <button id="increase-iterations">增加迭代</button>
+                    <button id="decrease-iterations">减少迭代</button>
+                    <button id="reset-view">重置视图</button>
+                </div>
+                <div class="control-group">
+                    <h3>颜色设置</h3>
+                    <input type="color" id="color-0" value="#1a73e8"> <label>迭代0</label><br>
+                    <input type="color" id="color-1" value="#ea4335"> <label>迭代1</label><br>
+                    <input type="color" id="color-2" value="#34a853"> <label>迭代2</label><br>
+                    <input type="color" id="color-3" value="#fbbc05"> <label>迭代3</label>
+                </div>
+                <div class="stats">
+                    <h4>几何统计</h4>
+                    <p>四面体数量: <span class="stats-value" id="tetra-count">1</span></p>
+                    <p>外露三角形面数量: <span class="stats-value" id="face-count">4</span></p>
+                    <p>当前总棱长: <span class="stats-value" id="total-edge">12.00</span></p>
+                    <p>当前迭代: <span class="stats-value" id="current-iter">0</span></p>
+                </div>
+                <div class="info">
+                    <p><strong>科赫四面体迭代统计:</strong></p>
+                    <p>迭代0: 1个四面体，4个外露面</p>
+                    <p>迭代1: 5个四面体，24个外露面</p>
+                    <p>迭代2: 29个四面体，144个外露面</p>
+                    <p>迭代3: 173个四面体，864个外露面</p>
+                </div>
+            </div>
+            <div class="visualization">
+                <div id="canvas-container"></div>
+            </div>
+        </div>
+        <footer>
+            <p>科赫四面体分形可视化 - 白色背景版 | 基于Three.js构建 | 科赫四面体是科赫雪花的三维推广</p>
+        </footer>
+    </div>
+
+    <script>
+        // 全局变量
+        let scene, camera, renderer, controls;
+        let tetrahedra = []; // 存储所有四面体对象
+        let currentIteration = 0;
+        let initialSize = 2.0;
+        let colors = [
+            new THREE.Color(0x1a73e8), // 迭代0 - 蓝色
+            new THREE.Color(0xea4335), // 迭代1 - 红色
+            new THREE.Color(0x34a853), // 迭代2 - 绿色
+            new THREE.Color(0xfbbc05)  // 迭代3 - 黄色
+        ];
+
+        // 初始化Three.js场景
+        function init() {
+            // 创建场景 - 白色背景
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xffffff);
+            
+            // 创建相机
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(5, 5, 5);
+            
+            // 创建渲染器
+            const container = document.getElementById('canvas-container');
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+            
+            // 添加轨道控制器
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            
+            // 添加灯光 - 增强灯光以便在白色背景下看得更清楚
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.9);
+            directionalLight.position.set(5, 10, 7);
+            scene.add(directionalLight);
+            const directionalLight2 = new THREE.DirectionalLight(0xffffff, 0.5);
+            directionalLight2.position.set(-5, -5, -7);
+            scene.add(directionalLight2);
+            
+            // 初始化四面体
+            createKochTetrahedron();
+            updateStats();
+            
+            // 窗口大小调整事件
+            window.addEventListener('resize', onWindowResize);
+            
+            // 初始化UI事件
+            initUI();
+        }
+
+        // 创建科赫四面体
+        function createKochTetrahedron() {
+            // 清除所有现有的四面体
+            tetrahedra.forEach(tetra => scene.remove(tetra.mesh));
+            tetrahedra = [];
+            
+            // 创建初始正四面体
+            const vertices = createRegularTetrahedronVertices(initialSize);
+            
+            // 创建初始四面体对象
+            const initialTetra = createTetrahedronGeometry(vertices, 0);
+            tetrahedra.push({
+                vertices: vertices,
+                mesh: initialTetra,
+                iteration: 0,
+                size: initialSize
+            });
+            
+            // 如果当前迭代次数大于0，执行迭代
+            if (currentIteration > 0) {
+                performKochIterations();
+            }
+            
+            updateStats();
+        }
+
+        // 创建正四面体的顶点
+        function createRegularTetrahedronVertices(size) {
+            const height = Math.sqrt(2/3) * size;
+            const baseSide = size;
+            const baseHeight = Math.sqrt(3)/2 * baseSide;
+            
+            const A = new THREE.Vector3(0, height/2, 0);
+            const B = new THREE.Vector3(0, -height/2, baseHeight * (2/3));
+            const C = new THREE.Vector3(baseSide/2, -height/2, -baseHeight/3);
+            const D = new THREE.Vector3(-baseSide/2, -height/2, -baseHeight/3);
+            
+            return [A, B, C, D];
+        }
+
+        // 创建四面体几何体
+        function createTetrahedronGeometry(vertices, iteration) {
+            const geometry = new THREE.BufferGeometry();
+            const positions = [];
+            vertices.forEach(v => positions.push(v.x, v.y, v.z));
+            const indices = [0,1,2, 0,2,3, 0,3,1, 1,3,2];
+            geometry.setIndex(indices);
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geometry.computeVertexNormals();
+            
+            const color = colors[Math.min(iteration, colors.length - 1)];
+            // 使用更高的不透明度以便在白色背景下看得更清楚
+            const material = new THREE.MeshPhongMaterial({ 
+                color: color, 
+                transparent: true, 
+                opacity: 0.9,
+                side: THREE.DoubleSide,
+                flatShading: true,
+                specular: 0x333333,
+                shininess: 30
+            });
+            
+            const mesh = new THREE.Mesh(geometry, material);
+            scene.add(mesh);
+            return mesh;
+        }
+
+        // 计算面的中心
+        function getFaceCenter(face) {
+            const center = new THREE.Vector3();
+            center.add(face[0]).add(face[1]).add(face[2]).divideScalar(3);
+            return center;
+        }
+
+        // 计算面的法向量
+        function getFaceNormal(face) {
+            const v1 = new THREE.Vector3().subVectors(face[1], face[0]);
+            const v2 = new THREE.Vector3().subVectors(face[2], face[0]);
+            const normal = new THREE.Vector3().crossVectors(v1, v2);
+            return normal.normalize();
+        }
+
+        // 从四面体获取所有面
+        function getTetrahedronFaces(vertices) {
+            return [
+                [vertices[0], vertices[1], vertices[2]],  // 面0
+                [vertices[0], vertices[2], vertices[3]],  // 面1
+                [vertices[0], vertices[3], vertices[1]],  // 面2
+                [vertices[1], vertices[3], vertices[2]]   // 面3
+            ];
+        }
+
+        // 在面上创建小四面体
+        function createTetrahedronOnFace(face, size, iteration) {
+            // 计算三角形的三个中点
+            const mid01 = new THREE.Vector3().addVectors(face[0], face[1]).divideScalar(2);
+            const mid12 = new THREE.Vector3().addVectors(face[1], face[2]).divideScalar(2);
+            const mid20 = new THREE.Vector3().addVectors(face[2], face[0]).divideScalar(2);
+            
+            // 计算面的法向量
+            const faceNormal = getFaceNormal(face);
+            
+            // 计算小四面体的边长和高
+            const newSize = size / 2;
+            const height = Math.sqrt(2/3) * newSize;
+            
+            // 计算中心小三角形的中心
+            const centerTriangleCenter = getFaceCenter([mid01, mid12, mid20]);
+            
+            // 计算新四面体的顶点（从中心小三角形沿法向量方向向外延伸）
+            const apex = centerTriangleCenter.clone().add(faceNormal.multiplyScalar(height));
+            
+            // 创建新四面体的顶点数组
+            const newVertices = [apex, mid01, mid12, mid20];
+            
+            // 创建新四面体
+            const newTetraMesh = createTetrahedronGeometry(newVertices, iteration);
+            
+            return {
+                vertices: newVertices,
+                mesh: newTetraMesh,
+                iteration: iteration,
+                size: newSize
+            };
+        }
+
+        // 执行科赫四面体迭代 - 正确版本
+        function performKochIterations() {
+            console.log(`开始执行迭代，当前迭代次数: ${currentIteration}`);
+            
+            // 存储所有需要处理的三角形面
+            // 每个面包含三个顶点和当前边长
+            let facesToProcess = [];
+            
+            // 初始化：添加初始四面体的4个面
+            const initialTetra = tetrahedra[0];
+            const initialFaces = getTetrahedronFaces(initialTetra.vertices);
+            
+            initialFaces.forEach(face => {
+                facesToProcess.push({
+                    vertices: face,
+                    size: initialSize,
+                    iteration: 0
+                });
+            });
+            
+            console.log(`迭代0: ${facesToProcess.length}个面`);
+            
+            // 进行迭代
+            for (let iter = 1; iter <= currentIteration; iter++) {
+                console.log(`开始第${iter}次迭代，需要处理${facesToProcess.length}个面`);
+                
+                const newFaces = [];
+                
+                // 处理每个面
+                for (let i = 0; i < facesToProcess.length; i++) {
+                    const faceData = facesToProcess[i];
+                    const face = faceData.vertices;
+                    const size = faceData.size;
+                    
+                    // 在当前面上创建小四面体
+                    const newTetra = createTetrahedronOnFace(face, size, iter);
+                    tetrahedra.push(newTetra);
+                    
+                    // 计算新四面体的3个侧面
+                    const newTetraVertices = newTetra.vertices;
+                    const apex = newTetraVertices[0];
+                    const mid01 = newTetraVertices[1];
+                    const mid12 = newTetraVertices[2];
+                    const mid20 = newTetraVertices[3];
+                    
+                    // 新四面体的3个侧面（新生成的外露面）
+                    const sideFace1 = [apex, mid01, mid12];
+                    const sideFace2 = [apex, mid12, mid20];
+                    const sideFace3 = [apex, mid20, mid01];
+                    
+                    // 原始面的3个角上的小三角形（原始面被分割后的外露面）
+                    const cornerFace1 = [face[0], mid01, mid20];
+                    const cornerFace2 = [face[1], mid12, mid01];
+                    const cornerFace3 = [face[2], mid20, mid12];
+                    
+                    // 将所有6个新面添加到下一轮迭代的列表
+                    const newSize = size / 2;
+                    [sideFace1, sideFace2, sideFace3, cornerFace1, cornerFace2, cornerFace3].forEach(newFace => {
+                        newFaces.push({
+                            vertices: newFace,
+                            size: newSize,
+                            iteration: iter
+                        });
+                    });
+                }
+                
+                // 更新需要处理的面
+                facesToProcess = newFaces;
+                console.log(`第${iter}次迭代完成，生成${tetrahedra.length}个四面体，${newFaces.length}个外露面`);
+            }
+        }
+
+        // 更新统计信息
+        function updateStats() {
+            document.getElementById('tetra-count').textContent = tetrahedra.length;
+            
+            // 计算外露面数量
+            let exposedFaceCount = 0;
+            if (currentIteration === 0) {
+                exposedFaceCount = 4;
+            } else {
+                // 第n次迭代后外露面数量 = 4 * 6^n
+                exposedFaceCount = 4 * Math.pow(6, currentIteration);
+            }
+            document.getElementById('face-count').textContent = exposedFaceCount;
+            
+            document.getElementById('current-iter').textContent = currentIteration;
+            
+            // 计算总棱长
+            let totalEdgeLength = 0;
+            tetrahedra.forEach(tetra => totalEdgeLength += tetra.size * 6);
+            document.getElementById('total-edge').textContent = totalEdgeLength.toFixed(2);
+        }
+
+        // 初始化UI事件
+        function initUI() {
+            // 迭代滑块
+            const iterationSlider = document.getElementById('iteration-slider');
+            const iterationValue = document.getElementById('iteration-value');
+            iterationSlider.addEventListener('input', function() {
+                currentIteration = parseInt(this.value);
+                iterationValue.textContent = currentIteration;
+                createKochTetrahedron();
+            });
+            
+            // 大小滑块
+            const sizeSlider = document.getElementById('size-slider');
+            const sizeValue = document.getElementById('size-value');
+            sizeSlider.addEventListener('input', function() {
+                initialSize = parseFloat(this.value);
+                sizeValue.textContent = initialSize.toFixed(1);
+                createKochTetrahedron();
+            });
+            
+            // 按钮事件
+            document.getElementById('increase-iterations').addEventListener('click', function() {
+                if (currentIteration < 3) {
+                    currentIteration++;
+                    iterationSlider.value = currentIteration;
+                    iterationValue.textContent = currentIteration;
+                    createKochTetrahedron();
+                }
+            });
+            document.getElementById('decrease-iterations').addEventListener('click', function() {
+                if (currentIteration > 0) {
+                    currentIteration--;
+                    iterationSlider.value = currentIteration;
+                    iterationValue.textContent = currentIteration;
+                    createKochTetrahedron();
+                }
+            });
+            document.getElementById('reset-view').addEventListener('click', function() {
+                controls.reset();
+                camera.position.set(5, 5, 5);
+                controls.update();
+            });
+            
+            // 颜色选择器
+            for (let i = 0; i < 4; i++) {
+                document.getElementById(`color-${i}`).addEventListener('input', function() {
+                    colors[i] = new THREE.Color(this.value);
+                    createKochTetrahedron();
+                });
+            }
+        }
+
+        // 窗口大小调整处理
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        // 动画循环
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // 初始化并启动动画
+        init();
+        animate();
+    </script>
+</body>
+</html>
